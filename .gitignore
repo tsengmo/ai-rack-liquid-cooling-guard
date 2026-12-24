@@ -1,0 +1,22 @@
+# Arduino / ESP32
+build/
+*.bin
+*.elf
+*.map
+.cache/
+
+# Secrets (never commit Wi-Fi / MQTT credentials)
+secrets.h
+config_secrets.h
+.env
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Python / Node tooling
+__pycache__/
+*.pyc
+node_modules/
