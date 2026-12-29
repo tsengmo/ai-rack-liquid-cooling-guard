@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工具 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">工具箱</h2>
+  <p class="mut">部署與除錯小工具：感測器校正、MQTT 訊息測試、topic 產生器。</p>
+
+  <div class="grid wide">
+    <div class="card">
+      <h3>🌀 流量計脈衝常數校正</h3>
+      <p class="mut small">讓水流通過流量計，記錄脈衝數與實際水量（量杯/磅秤），算出每公升脈衝數填回韌體
+      <code>PULSES_PER_LITER</code>。</p>
+      <div class="row">
+        <div><label>量測時間 秒</label><input id="calSec" type="number" value="60" min="1"></div>
+        <div><label>脈衝總數</label><input id="calPulses" type="number" value="27000" min="0"></div>
+        <div><label>實際水量 公升</label><input id="calLiters" type="number" value="60" min="0" step="0.1"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">PULSES_PER_LITER</div><div class="v" id="calPpl">—</div></div>
+        <div class="kpi"><div class="k">平均流量</div><div class="v" id="calFlow">—</div></div>
+        <div class="kpi"><div class="k">頻率</div><div class="v" id="calHz">—</div></div>
+      </div>
+      <p class="mut small">YF-S201 標稱約 450 脈衝/公升（7.5 Hz per L/min），實際依個體與黏度校正；
+      乙二醇溶液黏度較高，校正時請用實際冷卻液。</p>
+    </div>
+
+    <div class="card">
+      <h3>🌡️ DS18B20 溫度校正</h3>
+      <p class="mut small">兩支探頭同槽與標準溫度計比對，記錄偏差填回韌體 <code>T_IN_OFFSET</code> / <code>T_OUT_OFFSET</code>。</p>
+      <div class="row">
+        <div><label>標準溫度 °C</label><input id="tRef" type="number" value="30.0" step="0.1"></div>
+        <div><label>進水探頭讀值 °C</label><input id="tInRead" type="number" value="30.4" step="0.1"></div>
+        <div><label>出水探頭讀值 °C</label><input id="tOutRead" type="number" value="29.8" step="0.1"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">T_IN_OFFSET</div><div class="v" id="tInOff">—</div></div>
+        <div class="kpi"><div class="k">T_OUT_OFFSET</div><div class="v" id="tOutOff">—</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>📡 MQTT 測試訊息產生器</h3>
+      <p class="mut small">產生一筆符合 schema 的 JSON，可用 MQTTX / mosquitto_pub 發到你的 broker 測試儀表板，
+      不必等硬體到貨。</p>
+      <div class="row">
+        <div><label>櫃號</label><input id="mqttRack" value="RACK-01"></div>
+        <div><label>情境</label><select id="mqttScen">
+          <option value="ok">正常</option><option value="warn">流量偏低</option>
+          <option value="leak">漏液警報</option><option value="hot">進水溫過高</option>
+        </select></div>
+      </div>
+      <pre><code id="mqttOut"></code></pre>
+      <button class="btn small ghost" id="btnCopyMqtt">複製 mosquitto_pub 指令</button>
+      <span id="copyMsg" class="mut small"></span>
+    </div>
+
+    <div class="card">
+      <h3>🔑 配對碼產生器</h3>
+      <p class="mut small">使用公用 broker 測試時，topic 加上隨機配對碼避免與他人撞名：
+      <code>liquidguard/&lt;配對碼&gt;/&lt;櫃號&gt;/state</code>。正式環境請自架 broker 並啟用帳密。</p>
+      <p class="big" id="pairCode" style="letter-spacing:3px">—</p>
+      <button class="btn small" id="btnPair">產生新配對碼</button>
+      <p class="mut small" id="pairTopic"></p>
+    </div>
+
+    <div class="card">
+      <h3>📦 下載與版本</h3>
+      <p class="mut">目前版本 <strong id="toolVer">—</strong>。APK / EXE 與 SHA256SUMS 在 GitHub Releases；
+      下載後可用 PowerShell 校驗：</p>
+      <pre><code>Get-FileHash .\ai-rack-liquid-cooling-guard-1.0.0.exe -Algorithm SHA256</code></pre>
+      <a class="btn small" href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard/releases" target="_blank" rel="noopener">前往 Releases</a>
+      <a class="btn small ghost" href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard" target="_blank" rel="noopener">GitHub Repo</a>
+    </div>
+
+    <div class="card">
+      <h3>🧹 本機資料管理</h3>
+      <p class="mut small">設定與巡檢紀錄只存在這台裝置的瀏覽器。換裝置前請先匯出 CSV 報告備份。</p>
+      <button class="btn small ghost" id="btnWipe">清除本機設定與紀錄</button>
+      <span id="wipeMsg" class="mut small"></span>
+    </div>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span></footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function v(id) { return +$(id).value; }
+
+  function cal() {
+    var ppl = v('calLiters') > 0 ? v('calPulses') / v('calLiters') : NaN;
+    $('calPpl').innerHTML = LG.fmt(ppl, 0);
+    $('calFlow').innerHTML = LG.fmt(v('calLiters') / v('calSec') * 60) + ' <span class="unit">L/min</span>';
+    $('calHz').innerHTML = LG.fmt(v('calPulses') / v('calSec')) + ' <span class="unit">Hz</span>';
+    $('tInOff').innerHTML = LG.fmt(v('tRef') - v('tInRead'), 2) + ' <span class="unit">°C</span>';
+    $('tOutOff').innerHTML = LG.fmt(v('tRef') - v('tOutRead'), 2) + ' <span class="unit">°C</span>';
+  }
+  function mqttGen() {
+    var rack = $('mqttRack').value.trim() || 'RACK-01';
+    var base = { rack: rack, flow_lpm: 108.5, t_in: 28.1, t_out: 37.6, dp_kpa: 142,
+      leak: false, alarm: false, pump_rpm: 3250, level_pct: 78, conductivity_us: 12, uptime_s: 86400 };
+    var scen = $('mqttScen').value;
+    if (scen === 'warn') { base.flow_lpm = 78; base.t_out = 42.3; }
+    if (scen === 'leak') { base.leak = true; base.alarm = true; }
+    if (scen === 'hot') { base.t_in = 46.2; base.t_out = 55.1; base.alarm = true; }
+    var topic = 'liquidguard/' + rack + '/state';
+    var json = JSON.stringify(base);
+    $('mqttOut').textContent = 'Topic: ' + topic + '\n' + JSON.stringify(base, null, 2);
+    return 'mosquitto_pub -h 你的broker -t "' + topic + '" -m \'' + json + '\'';
+  }
+  $('btnCopyMqtt').addEventListener('click', function () {
+    var cmd = mqttGen();
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(cmd).then(function () { $('copyMsg').textContent = '已複製'; });
+    } else { $('copyMsg').textContent = cmd; }
+  });
+  function pair() {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', code = '';
+    for (var i = 0; i < 8; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    $('pairCode').textContent = code;
+    $('pairTopic').innerHTML = '節點 topic：<code>liquidguard/' + code + '/&lt;櫃號&gt;/state</code><br>' +
+      '儀表板訂閱：<code>liquidguard/' + code + '/+/state</code>';
+  }
+  $('btnPair').addEventListener('click', pair);
+  $('btnWipe').addEventListener('click', function () {
+    if (!confirm('確定清除本機所有液冷哨兵設定與巡檢紀錄？')) return;
+    localStorage.removeItem('liquidguard.settings.v1');
+    localStorage.removeItem('liquidguard.log.v1');
+    $('wipeMsg').textContent = '已清除，重新整理後生效。';
+  });
+  document.querySelectorAll('input,select').forEach(function (el) {
+    el.addEventListener('input', function () { cal(); mqttGen(); });
+  });
+  $('toolVer').textContent = 'v' + LG.VERSION;
+  cal(); mqttGen(); pair();
+})();
+</script>
+</body>
+</html>

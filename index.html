@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>液冷哨兵 LiquidGuard — AI 機櫃液冷監測與警報</title>
+<meta name="description" content="液冷哨兵：ESP32 液冷迴路監測節點 + MQTT 即時儀表板 + 工程計算器。漏液、流量、進出水溫、壓差、結露風險一站守護 AI 機櫃。">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <section class="hero">
+    <div>
+      <h1>AI 機櫃液冷，<br><span class="hl">漏液發生前先知道。</span></h1>
+      <p class="lead">液冷哨兵（LiquidGuard）是給 AI 伺服器機櫃的液冷迴路守護系統：
+      ESP32 節點盯住漏液繩、流量、進出水溫與壓差，透過 MQTT 把每一櫃的狀態送到儀表板，
+      分級警報、結露裕度、巡檢報告一次到位。台灣在地採購、自己組裝、資料留在自己的 broker。</p>
+      <a class="btn" href="dashboard.html">▶ 開啟即時監控</a>
+      <a class="btn ghost" href="guide.html">部署指南</a>
+      <a class="btn ghost" href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard/releases" target="_blank" rel="noopener">下載 APK / EXE</a>
+      <p class="mut small">網頁版免安裝直接用；Android APK 與 Windows EXE 於 GitHub Releases 下載，附 SHA256SUMS 校驗。</p>
+    </div>
+    <div><img class="logo-big" src="assets/logo.svg" alt="液冷哨兵 Logo：水滴與機櫃"></div>
+  </section>
+
+  <h2>它守護什麼</h2>
+  <div class="grid">
+    <div class="card"><div class="ico">💧</div><h3>漏液即時警報</h3>
+      <p class="mut">導電式漏液繩沿管路與快接頭下方佈設，偵測到液體立即觸發最高級警報、蜂鳴器與繼電器乾接點輸出。</p></div>
+    <div class="card"><div class="ico">🌡️</div><h3>進出水溫與 ΔT</h3>
+      <p class="mut">雙 DS18B20 防水探頭量測進/出水溫，熱平衡即時換算帶走熱量與所需流量，泵浦衰退早期看得見。</p></div>
+    <div class="card"><div class="ico">🌀</div><h3>流量與壓差</h3>
+      <p class="mut">脈衝流量計 + 壓差感測，流量低於需求分級警告，壓差異常升高提示濾網/冷板堵塞。</p></div>
+    <div class="card"><div class="ico">❄️</div><h3>結露風險</h3>
+      <p class="mut">以環境溫濕度算露點，對比進水管壁溫度給出結露裕度，避免冷凝水滴進機櫃。</p></div>
+    <div class="card"><div class="ico">📡</div><h3>多櫃 MQTT 監控</h3>
+      <p class="mut">一櫃一節點、topic 自動分櫃，儀表板同時盯多櫃；broker 自己架，資料不外流。</p></div>
+    <div class="card"><div class="ico">🧮</div><h3>工程計算器</h3>
+      <p class="mut">熱平衡、所需流量、CDU 選型、乙二醇濃度、露點、PUE，規劃與驗收都能用。</p></div>
+  </div>
+
+  <h2>系統架構</h2>
+  <div class="card">
+    <pre><code>感測層   漏液繩 / 流量計 / DS18B20×2 / 壓差 / 液位 / 電導率（選配）
+   │
+節點層   ESP32 液冷哨兵節點（每櫃一台，Wi-Fi 配網、OTA、斷線重連、LWT）
+   │  MQTT  liquidguard/&lt;櫃號&gt;/state   JSON
+平台層   你的 MQTT broker（自架或公用測試 broker）
+   │
+應用層   液冷哨兵儀表板（網頁 / APK / EXE）＋ Webhook / LINE 推播 ＋ 巡檢報告</code></pre>
+    <p class="mut">節點本機就做分級判斷：漏液或流量嚴重不足時，即使網路斷線，蜂鳴器與繼電器乾接點仍會動作（fail-safe 設計，斷電時乾接點回到警報狀態）。</p>
+  </div>
+
+  <h2>三種使用方式</h2>
+  <div class="grid">
+    <div class="card"><h3>🌐 網頁版</h3><p class="mut">打開本頁即可監控與計算，設定存在瀏覽器。適合機房大螢幕與臨時查看。</p>
+      <a class="btn small" href="dashboard.html">進入監控</a></div>
+    <div class="card"><h3>📱 Android APK</h3><p class="mut">巡檢人員隨身看多櫃狀態、填巡檢紀錄、匯出報告。GitHub Releases 下載安裝。</p>
+      <a class="btn small ghost" href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard/releases" target="_blank" rel="noopener">前往下載</a></div>
+    <div class="card"><h3>🖥️ Windows EXE</h3><p class="mut">值班室電腦常駐監控，免安裝可攜版。GitHub Releases 下載，附 SHA256 校驗碼。</p>
+      <a class="btn small ghost" href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard/releases" target="_blank" rel="noopener">前往下載</a></div>
+  </div>
+
+  <h2>硬體套件定位</h2>
+  <div class="card">
+    <p>軟體全部開放使用；硬體走「自己組裝套件」路線：一櫃一節點，材料在台灣電子材料行與電商都買得到，
+    單櫃材料成本約 NT$1,200–2,500（依感測器等級），組裝與接線見<a href="guide.html">部署指南</a>的台灣採購 BOM。</p>
+    <table>
+      <tr><th>項目</th><th>內容</th><th>參考成本（NT$）</th></tr>
+      <tr><td>哨兵節點（單櫃）</td><td>ESP32 + 漏液繩 + 流量計 + 雙溫度探頭 + 繼電器 + 蜂鳴器 + 防水盒</td><td>1,200–2,500</td></tr>
+      <tr><td>進階感測（選配）</td><td>壓差傳感器、液位開關、電導率探頭</td><td>600–1,800</td></tr>
+      <tr><td>軟體平台</td><td>儀表板 / APK / EXE / 計算器 / 巡檢報告</td><td>開放使用</td></tr>
+      <tr><td>導入協助</td><td>機房規劃、CDU 選型諮詢、教育訓練（另洽）</td><td>依規模報價</td></tr>
+    </table>
+    <p class="mut small">成本為台灣零售通路估算，實際依採購時點與規格浮動；本產品為監測與警報輔助，不取代 CDU 原廠保護迴路。</p>
+  </div>
+
+  <h2>誠實的驗證狀態</h2>
+  <div class="info">
+    <p style="margin:0">✅ 軟體計算核心有自動化單元測試；儀表板、MQTT 客戶端、報告匯出皆經模擬驗證。<br>
+    ⚠️ ESP32 節點韌體與硬體接線尚未完成實機長時間驗證，部署前請先在測試迴路驗證感測器校正與警報動作；
+    涉及停泵/斷電的繼電器接法，務必由機房電工依規範施工。</p>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span> · 作者 曾默 / tsengmo · MIT License ·
+<a href="https://github.com/tsengmo/ai-rack-liquid-cooling-guard" target="_blank" rel="noopener">GitHub</a></footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

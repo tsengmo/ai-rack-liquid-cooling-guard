@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>部署指南 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">部署指南</h2>
+  <p class="mut">從零到上線：一櫃一節點，約 1–2 小時組裝接線。先在測試迴路驗證，再上正式機櫃。</p>
+
+  <h3>步驟 1 — 準備材料（台灣採購）</h3>
+  <div class="card" style="overflow:auto">
+    <table>
+      <tr><th>項目</th><th>規格建議</th><th>台灣採購管道</th><th>參考價 NT$</th></tr>
+      <tr><td>ESP32 DevKit V1（30/38 pin）</td><td>ESP32-WROOM-32，USB 供電除錯方便</td><td>蝦皮/露天電子材料賣家、光華商場</td><td>180–280</td></tr>
+      <tr><td>DS18B20 防水探頭 ×2</td><td>不鏽鋼封裝、線長 1–3 m</td><td>同上</td><td>60–120 / 支</td></tr>
+      <tr><td>流量計</td><td>YF-S201（1–30 L/min，小迴路）或黃銅渦輪 YF-B10 類（大流量）；<strong>先確認耐壓與冷卻液相容性</strong></td><td>蝦皮水族/工業感測賣家</td><td>150–650</td></tr>
+      <tr><td>漏液繩 + LM393 比較器模組</td><td>導電式漏液感測繩 3–5 m，沿管路佈設</td><td>蝦皮機房監控賣家</td><td>250–500</td></tr>
+      <tr><td>壓差/壓力傳感器（選配）</td><td>0–1.0 MPa、0.5–4.5 V 輸出、不鏽鋼</td><td>蝦皮工業感測賣家</td><td>350–700</td></tr>
+      <tr><td>繼電器模組 5V（光耦隔離）</td><td>乾接點輸出，fail-safe 接法見下方</td><td>電子材料行</td><td>60–120</td></tr>
+      <tr><td>蜂鳴器（有源 5V）</td><td>本地警報</td><td>電子材料行</td><td>20–50</td></tr>
+      <tr><td>12V→5V 降壓模組</td><td>MP1584 或 LM2596，機櫃 12V 取電</td><td>電子材料行</td><td>40–90</td></tr>
+      <tr><td>IP65 防水盒 + 電纜固定頭</td><td>約 158×90×60 mm 起</td><td>五金/電子材料行</td><td>150–300</td></tr>
+      <tr><td>液位開關 / 電導率探頭（選配）</td><td>浮球開關；電導率需另配變送板</td><td>蝦皮</td><td>100–900</td></tr>
+    </table>
+    <p class="mut small">價格為台灣零售通路估算（2026 年行情），實際依賣家與規格浮動。完整 BOM 見 repo 的 <code>hardware/bom.csv</code>。</p>
+  </div>
+
+  <h3>步驟 2 — 接線</h3>
+  <div class="card" style="overflow:auto">
+    <table>
+      <tr><th>ESP32 腳位</th><th>連接</th><th>備註</th></tr>
+      <tr><td>GPIO4</td><td>DS18B20 資料線（兩支並聯 OneWire）</td><td>4.7 kΩ 上拉 3.3V；探頭貼管壁+保溫棉，或三通浸入式</td></tr>
+      <tr><td>GPIO27</td><td>流量計脈衝輸出</td><td>中斷計數，10 kΩ 上拉；脈衝常數依感測器校正</td></tr>
+      <tr><td>GPIO34</td><td>漏液比較器類比輸出</td><td>僅輸入腳；門檻以比較器電位器調整</td></tr>
+      <tr><td>GPIO35</td><td>壓力傳感器類比（經分壓）</td><td>0.5–4.5 V 經 10k/20k 分壓進 ADC，勿超過 3.3V</td></tr>
+      <tr><td>GPIO32</td><td>泵浦轉速脈衝（選配）</td><td>中斷計數換算 rpm</td></tr>
+      <tr><td>GPIO33</td><td>液位浮球開關（選配）</td><td>內部上拉，低液位導通</td></tr>
+      <tr><td>GPIO26</td><td>繼電器模組 IN</td><td>乾接點 fail-safe：正常勵磁、警報/斷電釋放</td></tr>
+      <tr><td>GPIO25</td><td>蜂鳴器</td><td>警報連續、警告間歇</td></tr>
+      <tr><td>GPIO0（BOOT）</td><td>長按 3 秒重新配網</td><td>清除已存 Wi-Fi 進入 AP 配網模式</td></tr>
+      <tr><td>5V / GND</td><td>降壓模組輸出</td><td>繼電器線圈與邏輯地單點匯接；乾接點與市電保持爬電距離</td></tr>
+    </table>
+    <div class="notice" style="margin-top:12px">
+      <strong>電氣安全：</strong>繼電器乾接點串入停泵/斷電迴路前，務必由合格電工依規範設計施工；
+      本節點非認證保護裝置。感測輸入建議加 TVS 與 RC 濾波，漏液繩端子用防水接頭，天線區淨空。
+    </div>
+  </div>
+
+  <h3>步驟 3 — 燒錄韌體與配網</h3>
+  <div class="card">
+    <ol>
+      <li>Arduino IDE 安裝 ESP32 核心與函式庫：OneWire、DallasTemperature、PubSubClient。</li>
+      <li>開啟 repo 的 <code>firmware/ai-rack-liquid-cooling-guard.ino</code>，確認板子選 ESP32 Dev Module 後上傳。</li>
+      <li>首次開機（或長按 BOOT 3 秒）節點會開 AP「LiquidGuard-Setup」，手機連上後開
+        <code>http://192.168.4.1</code> 填入機房 Wi-Fi、MQTT broker、櫃號與配對碼，儲存後自動重連。</li>
+      <li>韌體內建佔位 <code>YOUR_WIFI_SSID</code> / <code>YOUR_WIFI_PASSWORD</code> 僅供改碼預填，
+        正式部署請用 AP 配網，不要把真實密碼寫進公開 repo。</li>
+      <li>之後更新韌體可用 OTA（ArduinoOTA，同一區網），節點名稱為 <code>liquidguard-&lt;櫃號&gt;</code>。</li>
+    </ol>
+  </div>
+
+  <h3>步驟 4 — MQTT Topic 與資料格式</h3>
+  <div class="card">
+    <p>節點每 2 秒發布一次（QoS 0，LWT 遺囑訊息標記離線）：</p>
+    <pre><code>Topic:  liquidguard/&lt;櫃號&gt;/state        例：liquidguard/RACK-01/state
+        liquidguard/&lt;櫃號&gt;/status       online / offline（LWT）
+        liquidguard/&lt;櫃號&gt;/cmd          遠端指令（silence 消音、relay_test 繼電器測試）
+
+Payload JSON:
+{
+  "rack": "RACK-01",
+  "flow_lpm": 108.5,        // 流量 L/min
+  "t_in": 28.1,             // 進水溫 °C
+  "t_out": 37.6,            // 出水溫 °C
+  "dp_kpa": 142,            // 壓差 kPa（未裝感測器時省略）
+  "leak": false,            // 漏液繩是否偵測到液體
+  "alarm": false,           // 節點本機分級是否為警報
+  "pump_rpm": 3250,         // 泵浦轉速（選配）
+  "level_pct": 78,          // 冷卻液液位 %（選配）
+  "conductivity_us": 12,    // 電導率 µS/cm（選配）
+  "uptime_s": 86400
+}</code></pre>
+    <p class="mut">儀表板訂閱 <code>liquidguard/+/state</code> 即可自動分櫃。正式環境請自架 broker
+    （Mosquitto / EMQX）並啟用帳號密碼與 TLS；公用測試 broker 僅供驗證，勿傳正式機房數據。
+    若使用配對碼模式，topic 改為 <code>liquidguard/&lt;配對碼&gt;/&lt;櫃號&gt;/state</code>，儀表板訂閱對應 topic 即可。</p>
+  </div>
+
+  <h3>步驟 5 — 驗證清單</h3>
+  <div class="card">
+    <ul>
+      <li>☐ 流量計校正：以量杯/已知流量比對脈衝常數，誤差 &lt; 5%</li>
+      <li>☐ 雙溫度探頭同槽比對，誤差 &lt; 0.5 °C；進/出水位置未裝反</li>
+      <li>☐ 漏液繩滴水測試：警報觸發、蜂鳴器響、繼電器釋放、儀表板變紅</li>
+      <li>☐ 斷網測試：拔 Wi-Fi 後本機警報仍動作；恢復後自動重連補傳狀態</li>
+      <li>☐ 斷電測試：節點斷電時乾接點回到警報狀態（fail-safe）</li>
+      <li>☐ Webhook / LINE 測試通知送達值班人員</li>
+      <li>☐ 巡檢紀錄新增一筆並匯出報告確認格式</li>
+    </ul>
+    <p class="mut small">⚠️ 韌體與硬體尚未完成實機長時間驗證；上正式機櫃前請完成以上清單並保留測試紀錄。</p>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span></footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

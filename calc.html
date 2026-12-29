@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程計算 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">工程計算器</h2>
+  <p class="mut">規劃、選型與驗收用的液冷工程估算。公式：P(kW) = 流量(L/min)/60 × ρ × cp × ΔT。
+  冷卻液物性為近似查表值，正式設計請以 CDU / 冷板廠商規格與實測為準。</p>
+
+  <div class="grid wide">
+    <div class="card">
+      <h3>🔥 熱平衡 ΔT 與所需流量</h3>
+      <div class="row">
+        <div><label>熱負載 kW</label><input id="hbLoad" type="number" value="72" min="0" step="1"></div>
+        <div><label>流量 L/min</label><input id="hbFlow" type="number" value="110" min="0" step="1"></div>
+        <div><label>進水溫 °C</label><input id="hbTin" type="number" value="28" step="0.5"></div>
+      </div>
+      <div class="row">
+        <div><label>冷卻液</label><select id="hbCoolant">
+          <option value="water">去離子水</option>
+          <option value="eg25">乙二醇 25%</option>
+          <option value="pg25">丙二醇 25%</option>
+        </select></div>
+        <div><label>目標 ΔT (K)</label><input id="hbDt" type="number" value="10" min="1" step="0.5"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">溫差 ΔT</div><div class="v" id="hbDtOut">—</div></div>
+        <div class="kpi"><div class="k">出水溫</div><div class="v" id="hbTout">—</div></div>
+        <div class="kpi"><div class="k">所需流量</div><div class="v" id="hbNeed">—</div></div>
+      </div>
+      <p class="mut small" id="hbNote"></p>
+    </div>
+
+    <div class="card">
+      <h3>🏭 CDU 選型</h3>
+      <div class="row">
+        <div><label>機櫃數</label><input id="cduRacks" type="number" value="10" min="1"></div>
+        <div><label>每櫃熱負載 kW</label><input id="cduKw" type="number" value="72" min="1"></div>
+      </div>
+      <div class="row">
+        <div><label>安全餘裕 %</label><input id="cduMargin" type="number" value="15" min="0"></div>
+        <div><label>單台 CDU 額定 kW</label><input id="cduUnit" type="number" value="500" min="1"></div>
+      </div>
+      <label class="switch" style="margin-top:10px"><input type="checkbox" id="cduRedundant" checked>
+        <span>N+1 備援（多一台待機）</span></label>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">總熱負載</div><div class="v" id="cduLoad">—</div></div>
+        <div class="kpi"><div class="k">設計容量（含餘裕）</div><div class="v" id="cduDesign">—</div></div>
+        <div class="kpi"><div class="k">CDU 台數</div><div class="v" id="cduUnits">—</div></div>
+        <div class="kpi"><div class="k">總流量 ΔT=10K</div><div class="v" id="cduFlow">—</div></div>
+      </div>
+      <p class="mut small" id="cduNote"></p>
+    </div>
+
+    <div class="card">
+      <h3>🧪 乙二醇 / 丙二醇濃度</h3>
+      <div class="row">
+        <div><label>種類</label><select id="glyType">
+          <option value="eg">乙二醇 EG</option><option value="pg">丙二醇 PG</option>
+        </select></div>
+        <div><label>濃度 %（體積） <span id="glyConcV"></span></label>
+          <input id="glyConc" type="range" min="0" max="60" value="25"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">冰點</div><div class="v" id="glyFreeze">—</div></div>
+        <div class="kpi"><div class="k">比熱 cp</div><div class="v" id="glyCp">—</div></div>
+        <div class="kpi"><div class="k">密度</div><div class="v" id="glyRho">—</div></div>
+        <div class="kpi"><div class="k">相對水流量增幅</div><div class="v" id="glyFlowUp">—</div></div>
+      </div>
+      <p class="mut small">濃度越高防凍越好，但比熱下降、黏度上升，泵浦耗電與所需流量都增加。
+      台灣室內機房常見 20–30%；濃度請依 CDU 廠商規範，勿自行混加不同種類。</p>
+    </div>
+
+    <div class="card">
+      <h3>❄️ 露點與結露風險</h3>
+      <div class="row">
+        <div><label>環境溫度 °C</label><input id="dewAmb" type="number" value="24" step="0.5"></div>
+        <div><label>相對濕度 %RH</label><input id="dewRh" type="number" value="55" min="1" max="100"></div>
+        <div><label>進水溫（管壁）°C</label><input id="dewSurf" type="number" value="28" step="0.5"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">露點溫度</div><div class="v" id="dewPoint">—</div></div>
+        <div class="kpi"><div class="k">結露裕度</div><div class="v" id="dewMargin">—</div></div>
+        <div class="kpi"><div class="k">風險等級</div><div class="v" id="dewLevel" style="font-size:22px">—</div></div>
+      </div>
+      <p class="mut small">裕度 = 管壁溫度 − 露點。建議保持 ≥ 3 K；進水溫拉低前先確認機房除濕能力，
+      管路保溫棉破損處是最常見的結露點。</p>
+    </div>
+
+    <div class="card">
+      <h3>⚡ PUE 估算</h3>
+      <div class="row">
+        <div><label>IT 負載 kW</label><input id="pueIt" type="number" value="720" min="1"></div>
+        <div><label>輔助功率比例 %（CDU/泵浦/空調）</label><input id="pueRatio" type="number" value="8" min="0" step="0.5"></div>
+        <div><label>固定輔助 kW</label><input id="pueFixed" type="number" value="10" min="0"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">輔助功率</div><div class="v" id="pueAux">—</div></div>
+        <div class="kpi"><div class="k">PUE</div><div class="v" id="pueOut">—</div></div>
+        <div class="kpi"><div class="k">年耗電估算</div><div class="v" id="pueYear" style="font-size:22px">—</div></div>
+      </div>
+      <p class="mut small">液冷機房 PUE 常見 1.05–1.20；此為比例估算，正式申報請以電表量測（總進線 / IT 分路）為準。</p>
+    </div>
+
+    <div class="card">
+      <h3>🌀 泵浦功率</h3>
+      <div class="row">
+        <div><label>流量 L/min</label><input id="pumpFlow" type="number" value="110" min="0"></div>
+        <div><label>壓差 kPa</label><input id="pumpDp" type="number" value="150" min="0"></div>
+        <div><label>泵浦效率 %</label><input id="pumpEff" type="number" value="60" min="1" max="100"></div>
+      </div>
+      <div class="kpis" style="margin-top:14px">
+        <div class="kpi"><div class="k">軸功率估算</div><div class="v" id="pumpKw">—</div></div>
+        <div class="kpi"><div class="k">年耗電（24h）</div><div class="v" id="pumpYear" style="font-size:22px">—</div></div>
+      </div>
+      <p class="mut small">壓差越高（管路越長、冷板越密）泵浦越耗電；壓差趨勢異常上升通常先查濾網與快接頭。</p>
+    </div>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span> · 計算結果僅供工程估算</footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  function v(id) { return +$(id).value; }
+  function set(id, text) { $(id).innerHTML = text; }
+
+  function heatBalance() {
+    var sel = $('hbCoolant').value;
+    var props = sel === 'water' ? LGCalc.coolantProps('water', 0)
+      : LGCalc.coolantProps(sel.slice(0, 2), 25);
+    var dt = LGCalc.deltaT(v('hbLoad'), v('hbFlow'), props.volHeat);
+    var need = LGCalc.requiredFlow(v('hbLoad'), v('hbDt'), props.volHeat);
+    set('hbDtOut', LG.fmt(dt) + ' <span class="unit">K</span>');
+    set('hbTout', LG.fmt(v('hbTin') + dt) + ' <span class="unit">°C</span>');
+    set('hbNeed', LG.fmt(need) + ' <span class="unit">L/min</span>');
+    $('hbNote').textContent = '冷卻液 ρ×cp = ' + props.volHeat.toFixed(2) + ' kJ/L·K。' +
+      (v('hbFlow') < need ? '目前流量低於目標 ΔT 需求，溫差將放大。' : '目前流量可達成目標 ΔT。');
+  }
+  function cdu() {
+    var r = LGCalc.cduSizing(v('cduRacks'), v('cduKw'), v('cduMargin'), v('cduUnit'), $('cduRedundant').checked);
+    set('cduLoad', LG.fmt(r.loadKw, 0) + ' <span class="unit">kW</span>');
+    set('cduDesign', LG.fmt(r.designKw, 0) + ' <span class="unit">kW</span>');
+    set('cduUnits', r.unitsTotal + ' <span class="unit">台（運轉 ' + r.unitsNeeded + '）</span>');
+    set('cduFlow', LG.fmt(r.flowAtDt10, 0) + ' <span class="unit">L/min</span>');
+    $('cduNote').textContent = '安裝總容量 ' + LG.fmt(r.installedKw, 0) + ' kW，設計負載使用率 ' +
+      LG.fmt(r.utilizationPct, 0) + '%。實際選型另需核對 CDU 流量上限、壓差曲線與二次側水質規範。';
+  }
+  function glycol() {
+    var conc = v('glyConc');
+    $('glyConcV').textContent = conc + '%';
+    var p = LGCalc.coolantProps($('glyType').value, conc);
+    set('glyFreeze', LG.fmt(p.freezeC) + ' <span class="unit">°C</span>');
+    set('glyCp', p.cp.toFixed(2) + ' <span class="unit">kJ/kg·K</span>');
+    set('glyRho', p.rho.toFixed(3) + ' <span class="unit">kg/L</span>');
+    set('glyFlowUp', '+' + LG.fmt((4.18 / p.volHeat - 1) * 100, 0) + ' <span class="unit">%</span>');
+  }
+  function dew() {
+    var r = LGCalc.condensationRisk(v('dewSurf'), v('dewAmb'), v('dewRh'));
+    var label = { ok: '✅ 安全', watch: '👀 留意', warn: '⚠️ 警告', bad: '🚨 結露中' }[r.level];
+    set('dewPoint', LG.fmt(r.dewPointC) + ' <span class="unit">°C</span>');
+    set('dewMargin', LG.fmt(r.marginK) + ' <span class="unit">K</span>');
+    set('dewLevel', label);
+  }
+  function pue() {
+    var r = LGCalc.pueEstimate(v('pueIt'), v('pueRatio'), v('pueFixed'));
+    set('pueAux', LG.fmt(r.auxKw) + ' <span class="unit">kW</span>');
+    set('pueOut', LG.fmt(r.pue, 3));
+    set('pueYear', LG.fmt((v('pueIt') + r.auxKw) * 8760 / 1000, 0) + ' <span class="unit">MWh/年</span>');
+  }
+  function pump() {
+    var kw = LGCalc.pumpPowerKw(v('pumpFlow'), v('pumpDp'), v('pumpEff') / 100);
+    set('pumpKw', LG.fmt(kw, 2) + ' <span class="unit">kW</span>');
+    set('pumpYear', LG.fmt(kw * 8760, 0) + ' <span class="unit">kWh/年</span>');
+  }
+  var all = [heatBalance, cdu, glycol, dew, pue, pump];
+  document.querySelectorAll('input,select').forEach(function (el) {
+    el.addEventListener('input', function () { all.forEach(function (f) { f(); }); });
+  });
+  all.forEach(function (f) { f(); });
+})();
+</script>
+</body>
+</html>

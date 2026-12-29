@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>警報規則 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">警報規則與門檻</h2>
+  <p class="mut">分級邏輯：任一「警報」條件成立 → 🔴 警報；否則任一「警告」成立 → 🟡 警告；都沒有 → 🟢 正常。
+  門檻可在下方調整，存在本機瀏覽器，儀表板即時套用。節點韌體內建相同邏輯，斷網時本機蜂鳴器與繼電器仍動作。</p>
+
+  <div class="card">
+    <h3>分級規則一覽</h3>
+    <table>
+      <tr><th>項目</th><th>🟡 警告</th><th>🔴 警報</th><th>建議處置</th></tr>
+      <tr><td>漏液繩</td><td>—</td><td>偵測到液體</td><td>立即停泵、斷電檢查快接頭與冷板，擦乾後確認漏液繩乾燥再復歸</td></tr>
+      <tr><td>流量（相對需求）</td><td>&lt; 需求 × 85%</td><td>&lt; 需求 × 60% 或近乎為零</td><td>查泵浦轉速、閥門開度、濾網堵塞、管路氣泡</td></tr>
+      <tr><td>出水溫</td><td>≥ 50 °C</td><td>≥ 58 °C</td><td>查熱負載突增、流量不足、CDU 換熱效率</td></tr>
+      <tr><td>進水溫</td><td>≥ 38 °C</td><td>≥ 45 °C</td><td>查冷卻塔/冰水主機、CDU 一次側供應</td></tr>
+      <tr><td>壓差</td><td>≥ 220 kPa</td><td>≥ 320 kPa</td><td>查濾網、快接頭未全開、冷板微通道堵塞</td></tr>
+      <tr><td>結露裕度</td><td>&lt; 1.5 K</td><td>&lt; 0 K（管壁低於露點）</td><td>提高進水溫、加強除濕、修補保溫棉</td></tr>
+      <tr><td>冷卻液液位</td><td>&lt; 20%</td><td>—</td><td>補充同規格冷卻液並查滲漏點</td></tr>
+      <tr><td>電導率</td><td>≥ 50 µS/cm</td><td>≥ 200 µS/cm</td><td>水質劣化，安排換水/過濾並查污染源</td></tr>
+      <tr><td>泵浦轉速</td><td>回報 0 但有流量</td><td>—</td><td>轉速感測線路異常，安排檢修</td></tr>
+    </table>
+    <p class="mut small">需求流量 = 單櫃熱負載在 ΔT=10K 下的所需流量（儀表板設定）。門檻為一般 AI 機櫃經驗值，
+    請依你的 CDU 與冷板規格調整；調整前先記錄原始值，改完在測試情境驗證觸發。</p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>門檻設定（本機）</h3>
+    <div class="row">
+      <div><label>流量警告比例（需求×）</label><input id="thFlowWarn" type="number" step="0.05" min="0" max="1"></div>
+      <div><label>流量警報比例（需求×）</label><input id="thFlowBad" type="number" step="0.05" min="0" max="1"></div>
+      <div><label>出水溫警告 °C</label><input id="thTOutWarn" type="number" step="1"></div>
+      <div><label>出水溫警報 °C</label><input id="thTOutBad" type="number" step="1"></div>
+    </div>
+    <div class="row">
+      <div><label>進水溫警告 °C</label><input id="thTInWarn" type="number" step="1"></div>
+      <div><label>進水溫警報 °C</label><input id="thTInBad" type="number" step="1"></div>
+      <div><label>壓差警告 kPa</label><input id="thDpWarn" type="number" step="10"></div>
+      <div><label>壓差警報 kPa</label><input id="thDpBad" type="number" step="10"></div>
+    </div>
+    <div class="row">
+      <div><label>結露裕度警告 K</label><input id="thDewWarn" type="number" step="0.5"></div>
+      <div><label>液位警告 %</label><input id="thLevel" type="number" step="5"></div>
+      <div><label>電導率警告 µS/cm</label><input id="thCondWarn" type="number" step="10"></div>
+      <div><label>電導率警報 µS/cm</label><input id="thCondBad" type="number" step="10"></div>
+    </div>
+    <p style="margin-top:14px">
+      <button class="btn small" id="btnSaveTh">儲存門檻</button>
+      <button class="btn small ghost" id="btnResetTh">回復預設</button>
+      <span id="thMsg" class="mut small"></span>
+    </p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>即時試算：輸入一組狀態看分級</h3>
+    <div class="row">
+      <div><label>流量 L/min</label><input id="tryFlow" type="number" value="80"></div>
+      <div><label>需求流量 L/min</label><input id="tryNeed" type="number" value="103"></div>
+      <div><label>進水溫 °C</label><input id="tryTin" type="number" value="31"></div>
+      <div><label>出水溫 °C</label><input id="tryTout" type="number" value="41"></div>
+    </div>
+    <div class="row">
+      <div><label>壓差 kPa</label><input id="tryDp" type="number" value="160"></div>
+      <div><label>結露裕度 K</label><input id="tryDew" type="number" value="4" step="0.5"></div>
+      <div><label class="switch" style="margin-top:28px"><input type="checkbox" id="tryLeak"><span>漏液</span></label></div>
+    </div>
+    <p style="margin-top:14px"><span id="tryBadge" class="badge ok">正常</span></p>
+    <ul class="alarm-list" id="tryReasons"></ul>
+  </div>
+
+  <div class="notice" style="margin-top:14px">
+    <strong>安全提醒：</strong>本系統為監測與警報輔助，非資料中心認證保護迴路，不取代 CDU 原廠保護與機房消防/漏水偵測系統。
+    繼電器乾接點若要串入停泵或斷電迴路，必須由合格電工依規範設計施工，並做斷電/斷線 fail-safe 驗證。
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span></footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var settings = LG.loadSettings();
+  var FIELDS = [
+    ['thFlowWarn', 'flowWarnRatio'], ['thFlowBad', 'flowBadRatio'],
+    ['thTOutWarn', 'tOutWarn'], ['thTOutBad', 'tOutBad'],
+    ['thTInWarn', 'tInWarn'], ['thTInBad', 'tInBad'],
+    ['thDpWarn', 'dpWarnKpa'], ['thDpBad', 'dpBadKpa'],
+    ['thDewWarn', 'dewMarginWarnK'], ['thLevel', 'levelLowPct'],
+    ['thCondWarn', 'conductivityWarnUs'], ['thCondBad', 'conductivityBadUs']
+  ];
+  function fill() {
+    var th = Object.assign({}, LGCalc.DEFAULT_THRESHOLDS, settings.thresholds || {});
+    FIELDS.forEach(function (f) { $(f[0]).value = th[f[1]]; });
+  }
+  function collect() {
+    var th = {};
+    FIELDS.forEach(function (f) { th[f[1]] = +$(f[0]).value; });
+    return th;
+  }
+  $('btnSaveTh').addEventListener('click', function () {
+    settings.thresholds = collect();
+    LG.saveSettings(settings);
+    $('thMsg').textContent = '已儲存，儀表板將套用新門檻。';
+    tryGrade();
+  });
+  $('btnResetTh').addEventListener('click', function () {
+    settings.thresholds = {};
+    LG.saveSettings(settings);
+    fill();
+    $('thMsg').textContent = '已回復預設門檻。';
+    tryGrade();
+  });
+  function tryGrade() {
+    var g = LGCalc.gradeAlarm({
+      flow_lpm: +$('tryFlow').value, need_flow_lpm: +$('tryNeed').value,
+      t_in: +$('tryTin').value, t_out: +$('tryTout').value,
+      dp_kpa: +$('tryDp').value, dew_margin_k: +$('tryDew').value,
+      leak: $('tryLeak').checked
+    }, collect());
+    var b = $('tryBadge');
+    b.className = 'badge ' + g.level;
+    b.textContent = { ok: '正常', warn: '警告', bad: '警報' }[g.level];
+    $('tryReasons').innerHTML = g.reasons.length
+      ? g.reasons.map(function (r) { return '<li class="' + r.level + '">' + LG.esc(r.text) + '</li>'; }).join('')
+      : '<li style="color:var(--ok)">無異常項目</li>';
+  }
+  document.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', tryGrade); });
+  fill(); tryGrade();
+})();
+</script>
+</body>
+</html>

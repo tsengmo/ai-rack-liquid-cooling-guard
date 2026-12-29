@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>巡檢紀錄 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">巡檢與維護紀錄</h2>
+  <p class="mut">紀錄存在本機瀏覽器（localStorage），可匯出巡檢報告（DOCX 下載 / PDF 列印另存）。
+  報告檔名格式：<code>{地點}液冷巡檢報告</code>，敘述文字依當期紀錄自動生成，每次匯出措辭略有不同。</p>
+
+  <div class="card noprint">
+    <h3>新增紀錄</h3>
+    <div class="row">
+      <div><label>地點 / 機房</label><input id="fSite" placeholder="例如：三民機房 A 區"></div>
+      <div><label>機櫃編號</label><input id="fRack" placeholder="例如：RACK-01"></div>
+      <div><label>巡檢人員</label><input id="fWho" placeholder="姓名"></div>
+      <div><label>日期時間</label><input id="fWhen" type="datetime-local"></div>
+    </div>
+    <div class="row">
+      <div><label>流量 L/min</label><input id="fFlow" type="number" step="0.1" placeholder="選填"></div>
+      <div><label>進水溫 °C</label><input id="fTin" type="number" step="0.1" placeholder="選填"></div>
+      <div><label>出水溫 °C</label><input id="fTout" type="number" step="0.1" placeholder="選填"></div>
+      <div><label>壓差 kPa</label><input id="fDp" type="number" step="1" placeholder="選填"></div>
+    </div>
+    <div class="row">
+      <div><label>檢查結果</label><select id="fResult">
+        <option value="正常">正常</option>
+        <option value="注意">注意（持續觀察）</option>
+        <option value="異常已處理">異常已處理</option>
+        <option value="異常待處理">異常待處理</option>
+      </select></div>
+      <div style="flex:2"><label>備註（漏液繩、快接頭、保溫棉、液位…）</label>
+        <input id="fNote" placeholder="例如：漏液繩乾燥，快接頭無滲漏，液位 78%"></div>
+    </div>
+    <p style="margin-top:14px"><button class="btn small" id="btnAdd">＋ 新增紀錄</button>
+      <span id="addMsg" class="mut small"></span></p>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="rack-head noprint">
+      <h3>紀錄列表</h3>
+      <span class="mut small" id="logCount"></span>
+      <span style="margin-left:auto">
+        <button class="btn small" id="btnDocx">匯出 DOCX 報告</button>
+        <button class="btn small ghost" id="btnPdf">匯出 PDF（列印另存）</button>
+        <button class="btn small ghost" id="btnCsvLog">匯出 CSV</button>
+      </span>
+    </div>
+    <div id="reportPreview"></div>
+    <div style="overflow:auto;margin-top:12px">
+      <table id="logTable">
+        <thead><tr><th>時間</th><th>地點</th><th>機櫃</th><th>人員</th><th>流量</th>
+        <th>進/出水溫</th><th>壓差</th><th>結果</th><th>備註</th><th class="noprint"></th></tr></thead>
+        <tbody id="logBody"></tbody>
+      </table>
+    </div>
+    <p class="mut small noprint">刪除單筆按該列「刪除」；報告以目前列表全部紀錄生成，建議匯出後封存 CSV 備份。</p>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span></footer>
+<script src="assets/calc.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'liquidguard.log.v1';
+  var settings = LG.loadSettings();
+  var logs = [];
+  try { logs = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { logs = []; }
+
+  $('fSite').value = settings.siteName || '';
+  $('fWhen').value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(logs)); } catch (e) { /* 忽略 */ } }
+
+  function render() {
+    $('logCount').textContent = '共 ' + logs.length + ' 筆';
+    $('logBody').innerHTML = logs.map(function (r, i) {
+      return '<tr><td>' + LG.esc(r.when.replace('T', ' ')) + '</td><td>' + LG.esc(r.site) +
+        '</td><td>' + LG.esc(r.rack) + '</td><td>' + LG.esc(r.who) + '</td><td>' +
+        LG.esc(r.flow || '—') + '</td><td>' + LG.esc((r.tin || '—') + ' / ' + (r.tout || '—')) +
+        '</td><td>' + LG.esc(r.dp || '—') + '</td><td>' + LG.esc(r.result) + '</td><td>' +
+        LG.esc(r.note) + '</td><td class="noprint"><button class="btn small ghost" data-del="' + i + '">刪除</button></td></tr>';
+    }).join('') || '<tr><td colspan="10" class="mut">尚無紀錄，先新增一筆巡檢。</td></tr>';
+    document.querySelectorAll('[data-del]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        logs.splice(+b.getAttribute('data-del'), 1); save(); render();
+      });
+    });
+  }
+
+  $('btnAdd').addEventListener('click', function () {
+    var site = $('fSite').value.trim();
+    if (!site || !$('fRack').value.trim()) { $('addMsg').textContent = '請填地點與機櫃編號'; return; }
+    logs.unshift({
+      site: site, rack: $('fRack').value.trim(), who: $('fWho').value.trim(),
+      when: $('fWhen').value, flow: $('fFlow').value, tin: $('fTin').value,
+      tout: $('fTout').value, dp: $('fDp').value,
+      result: $('fResult').value, note: $('fNote').value.trim()
+    });
+    settings.siteName = site; LG.saveSettings(settings);
+    save(); render();
+    $('addMsg').textContent = '已新增。';
+    $('fNote').value = '';
+  });
+
+  /* ---- 報告敘述：依紀錄內容 + 匯出次序變化措辭 ---- */
+  var OPENERS = [
+    '本次巡檢針對液冷迴路之漏液、流量、溫度與壓差進行逐櫃確認，',
+    '依例行維護計畫，本期完成液冷系統巡檢，重點涵蓋漏液繩狀態、快接頭滲漏與迴路運轉參數，',
+    '為確保 AI 機櫃液冷迴路穩定運轉，本次巡檢逐櫃量測並記錄關鍵參數，',
+    '本報告彙整本期液冷巡檢結果，檢查範圍包括感測節點、管路接頭與 CDU 二次側迴路，'
+  ];
+  var CLOSERS = [
+    '建議下次巡檢持續追蹤壓差趨勢，並於換季時複查乙二醇濃度與電導率。',
+    '後續請依原訂週期巡檢；若壓差或出水溫呈上升趨勢，應提前安排濾網清洗。',
+    '整體維護節奏正常，建議將本報告與儀表板 CSV 紀錄一併封存，以利趨勢比對。',
+    '請值班人員留意警報通知設定是否正常，並定期測試漏液繩觸發與蜂鳴器動作。'
+  ];
+  function narrative() {
+    var total = logs.length;
+    var abnormal = logs.filter(function (r) { return r.result.indexOf('異常') === 0; }).length;
+    var watch = logs.filter(function (r) { return r.result === '注意'; }).length;
+    var racks = {};
+    logs.forEach(function (r) { racks[r.rack] = true; });
+    var seed = (Date.now() / 1000 | 0) + total * 7 + abnormal * 13;
+    var opener = OPENERS[seed % OPENERS.length];
+    var closer = CLOSERS[(seed >> 3) % CLOSERS.length];
+    var mid = '共檢查 ' + Object.keys(racks).length + ' 櫃、' + total + ' 筆紀錄，其中正常 ' +
+      (total - abnormal - watch) + ' 筆、注意 ' + watch + ' 筆、異常 ' + abnormal + ' 筆。';
+    var verdict = abnormal === 0
+      ? '本期未發現未處理之異常，迴路運轉參數均在合理範圍內。'
+      : '本期發現 ' + abnormal + ' 筆異常紀錄，請依備註欄追蹤處理進度，處理完成後複檢並補登。';
+    return opener + mid + verdict + closer;
+  }
+  function siteName() {
+    return (logs[0] && logs[0].site) || $('fSite').value.trim() || '未命名地點';
+  }
+  function reportTitle() { return siteName() + '液冷巡檢報告'; }
+
+  /* ---- DOCX：最小 OOXML（store 方式 zip，含 CRC32） ---- */
+  var CRC_TABLE = null;
+  function crc32(bytes) {
+    if (!CRC_TABLE) {
+      CRC_TABLE = [];
+      for (var n = 0; n < 256; n++) {
+        var c = n;
+        for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+        CRC_TABLE[n] = c >>> 0;
+      }
+    }
+    var crc = 0xFFFFFFFF;
+    for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    return (crc ^ 0xFFFFFFFF) >>> 0;
+  }
+  function zipStore(files) {
+    var enc = new TextEncoder();
+    var chunks = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var name = enc.encode(f.name), data = enc.encode(f.content);
+      var crc = crc32(data);
+      var head = new DataView(new ArrayBuffer(30));
+      head.setUint32(0, 0x04034b50, true); head.setUint16(4, 20, true);
+      head.setUint32(14, crc, true);
+      head.setUint32(18, data.length, true); head.setUint32(22, data.length, true);
+      head.setUint16(26, name.length, true);
+      chunks.push(new Uint8Array(head.buffer), name, data);
+      var cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+      cen.setUint32(16, crc, true);
+      cen.setUint32(20, data.length, true); cen.setUint32(24, data.length, true);
+      cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+      central.push(new Uint8Array(cen.buffer), name);
+      offset += 30 + name.length + data.length;
+    });
+    var cenSize = central.reduce(function (n, c) { return n + c.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true);
+    end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cenSize, true); end.setUint32(16, offset, true);
+    return new Blob(chunks.concat(central, [new Uint8Array(end.buffer)]),
+      { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  }
+  function xesc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function docxParagraph(text, style, size, bold) {
+    return '<w:p>' + (style ? '<w:pPr><w:pStyle w:val="' + style + '"/></w:pPr>' : '') +
+      '<w:r><w:rPr>' + (bold ? '<w:b/>' : '') + '<w:sz w:val="' + (size || 24) + '"/>' +
+      '<w:rFonts w:ascii="Microsoft JhengHei" w:eastAsia="Microsoft JhengHei"/></w:rPr>' +
+      '<w:t xml:space="preserve">' + xesc(text) + '</w:t></w:r></w:p>';
+  }
+  function buildDocx() {
+    var rows = logs.map(function (r) {
+      return [r.when.replace('T', ' '), r.rack, r.who, r.flow || '—',
+        (r.tin || '—') + ' / ' + (r.tout || '—'), r.dp || '—', r.result, r.note].join('　|　');
+    });
+    var body = docxParagraph(reportTitle(), 'Title', 44, true) +
+      docxParagraph('匯出日期：' + new Date().toLocaleString('zh-TW') + '　地點：' + siteName(), null, 24) +
+      docxParagraph('巡檢概述', 'Heading1', 32, true) +
+      docxParagraph(narrative(), null, 24) +
+      docxParagraph('巡檢明細（時間 | 機櫃 | 人員 | 流量 L/min | 進/出水溫 °C | 壓差 kPa | 結果 | 備註）', 'Heading1', 32, true) +
+      rows.map(function (r) { return docxParagraph(r, null, 22); }).join('') +
+      docxParagraph('本報告由液冷哨兵 LiquidGuard 產生；監測數據為輔助參考，不取代 CDU 原廠保護紀錄。', null, 20);
+    var documentXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+      body + '</w:body></w:document>';
+    var contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+      '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
+      '<Default Extension="xml" ContentType="application/xml"/>' +
+      '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>';
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+      '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>';
+    return zipStore([
+      { name: '[Content_Types].xml', content: contentTypes },
+      { name: '_rels/.rels', content: rels },
+      { name: 'word/document.xml', content: documentXml }
+    ]);
+  }
+  function download(blob, filename) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+  }
+
+  $('btnDocx').addEventListener('click', function () {
+    if (!logs.length) { alert('尚無紀錄可匯出'); return; }
+    download(buildDocx(), reportTitle() + '.docx');
+  });
+  $('btnPdf').addEventListener('click', function () {
+    if (!logs.length) { alert('尚無紀錄可匯出'); return; }
+    $('reportPreview').innerHTML =
+      '<h3>' + LG.esc(reportTitle()) + '</h3><p>' + LG.esc(narrative()) + '</p>' +
+      '<p class="mut small">匯出日期：' + new Date().toLocaleString('zh-TW') + '</p>';
+    var oldTitle = document.title;
+    document.title = reportTitle();
+    window.print();
+    document.title = oldTitle;
+  });
+  $('btnCsvLog').addEventListener('click', function () {
+    var head = 'time,site,rack,who,flow_lpm,t_in,t_out,dp_kpa,result,note\n';
+    var body = logs.map(function (r) {
+      return [r.when, r.site, r.rack, r.who, r.flow, r.tin, r.tout, r.dp, r.result,
+        '"' + String(r.note).replace(/"/g, '""') + '"'].join(',');
+    }).join('\n');
+    download(new Blob(['\ufeff' + head + body], { type: 'text/csv;charset=utf-8' }),
+      reportTitle() + '.csv');
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

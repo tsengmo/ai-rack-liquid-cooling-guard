@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="液冷哨兵 LiquidGuard logo">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1e3a"/>
+      <stop offset="1" stop-color="#062a3d"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="0.55" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="url(#bg)"/>
+  <rect x="16" y="16" width="480" height="480" rx="104" fill="none" stroke="#164e63" stroke-width="6"/>
+  <!-- rack rails -->
+  <g stroke="#155e75" stroke-width="14" stroke-linecap="round">
+    <line x1="118" y1="120" x2="118" y2="392"/>
+    <line x1="394" y1="120" x2="394" y2="392"/>
+  </g>
+  <g fill="#164e63">
+    <rect x="118" y="138" width="276" height="26" rx="13"/>
+    <rect x="118" y="348" width="276" height="26" rx="13"/>
+  </g>
+  <!-- droplet -->
+  <path d="M256 92 C256 92 150 232 150 316 a106 106 0 0 0 212 0 C362 232 256 92 256 92 Z" fill="url(#drop)"/>
+  <!-- wave inside droplet -->
+  <path d="M168 322 q30 -26 60 0 t60 0 t56 0 l0 34 a88 88 0 0 1 -176 0 Z" fill="#e0f7ff" opacity="0.88"/>
+  <path d="M186 262 q24 -20 48 0 t48 0 t44 0" fill="none" stroke="#ecfeff" stroke-width="13" stroke-linecap="round" opacity="0.9"/>
+  <!-- sentinel eye / status dot -->
+  <circle cx="256" cy="196" r="17" fill="#ecfeff"/>
+  <circle cx="256" cy="196" r="8" fill="#0369a1"/>
+</svg>

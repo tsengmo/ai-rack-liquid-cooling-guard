@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="液冷哨兵啟動畫面">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b1e3a"/>
+      <stop offset="1" stop-color="#062a3d"/>
+    </linearGradient>
+    <linearGradient id="drop" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#67e8f9"/>
+      <stop offset="0.55" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#0284c7"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <g stroke="#155e75" stroke-width="20" stroke-linecap="round">
+    <line x1="322" y1="238" x2="322" y2="640"/>
+    <line x1="702" y1="238" x2="702" y2="640"/>
+  </g>
+  <g fill="#164e63">
+    <rect x="322" y="262" width="380" height="36" rx="18"/>
+    <rect x="322" y="580" width="380" height="36" rx="18"/>
+  </g>
+  <path d="M512 196 C512 196 368 388 368 500 a144 144 0 0 0 288 0 C656 388 512 196 512 196 Z" fill="url(#drop)"/>
+  <path d="M392 508 q40 -34 80 0 t80 0 t80 0 l0 44 a120 120 0 0 1 -240 0 Z" fill="#e0f7ff" opacity="0.88"/>
+  <path d="M420 430 q32 -26 64 0 t64 0 t56 0" fill="none" stroke="#ecfeff" stroke-width="17" stroke-linecap="round" opacity="0.9"/>
+  <circle cx="512" cy="338" r="23" fill="#ecfeff"/>
+  <circle cx="512" cy="338" r="11" fill="#0369a1"/>
+  <text x="512" y="760" text-anchor="middle" font-family="'Noto Sans TC',sans-serif" font-size="92" font-weight="700" fill="#e8f6ff">液冷哨兵</text>
+  <text x="512" y="838" text-anchor="middle" font-family="sans-serif" font-size="40" letter-spacing="6" fill="#7dd3fc">LIQUIDGUARD</text>
+</svg>

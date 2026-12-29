@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>即時監控 — 液冷哨兵 LiquidGuard</title>
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<nav class="top" id="topnav"></nav>
+<div class="wrap">
+  <h2 style="margin-top:26px">即時監控 <span id="modeBadge" class="badge idle">真實模式 · 未連線</span></h2>
+  <p class="mut">預設為<strong>真實模式</strong>：連上你的 MQTT broker 後，節點回報才會顯示數據，沒有資料就顯示等待狀態，不造假。
+  想先看介面效果，可開啟下方「模擬模式」，模擬數據會明確標示並灌入同一組欄位。</p>
+
+  <div class="card">
+    <div class="rack-head">
+      <h3>連線設定</h3>
+      <span id="connBadge" class="badge idle">未連線</span>
+      <span id="connMsg" class="mut small"></span>
+    </div>
+    <div class="row">
+      <div style="flex:2"><label>MQTT over WebSocket 位址</label>
+        <input id="brokerUrl" placeholder="wss://broker.emqx.io:8084/mqtt"></div>
+      <div style="flex:2"><label>訂閱 Topic（+ 代表櫃號）</label>
+        <input id="topic" placeholder="liquidguard/+/state"></div>
+    </div>
+    <div class="row">
+      <div><label>帳號（選填）</label><input id="username" autocomplete="off" placeholder="broker 帳號"></div>
+      <div><label>密碼（選填，只存本機瀏覽器）</label><input id="password" type="password" autocomplete="off" placeholder="broker 密碼"></div>
+      <div><label>單櫃熱負載 kW（估算需求流量用）</label><input id="loadKw" type="number" min="1" step="1"></div>
+    </div>
+    <div class="row">
+      <div><label>機房環境溫度 °C（結露裕度）</label><input id="ambientC" type="number" step="0.5"></div>
+      <div><label>機房相對濕度 %RH</label><input id="ambientRh" type="number" min="1" max="100" step="1"></div>
+      <div><label>&nbsp;</label>
+        <button class="btn small" id="btnConnect">連線</button>
+        <button class="btn small ghost" id="btnDisconnect" disabled>斷線</button>
+      </div>
+    </div>
+    <hr style="border-color:var(--line)">
+    <label class="switch"><input type="checkbox" id="simToggle">
+      <span><strong>模擬模式</strong>（示範數據，非真實節點；欄位與警報邏輯與真實模式相同）</span></label>
+    <div id="simPanel" style="display:none;margin-top:10px">
+      <label>模擬情境</label>
+      <div id="scenBtns"></div>
+      <div class="row">
+        <div><label>熱負載 kW <span id="simLoadV"></span></label><input id="simLoad" type="range" min="5" max="140" value="72"></div>
+        <div><label>流量 L/min <span id="simFlowV"></span></label><input id="simFlow" type="range" min="0" max="180" value="110"></div>
+        <div><label>進水溫 °C <span id="simTinV"></span></label><input id="simTin" type="range" min="15" max="48" value="28"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="waiting" class="card waiting">
+    <div class="pulse">💧</div>
+    <p><strong>等待節點數據中</strong></p>
+    <p class="small">連線 broker 並確認節點已上線發布 <code>liquidguard/&lt;櫃號&gt;/state</code>；
+    或開啟上方模擬模式預覽介面。部署步驟見<a href="guide.html">部署指南</a>。</p>
+  </div>
+
+  <div id="racks"></div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>趨勢圖（選定機櫃）</h3>
+    <div class="row">
+      <div><label>機櫃</label><select id="chartRack"></select></div>
+      <div><label>&nbsp;</label>
+        <button class="btn small ghost" id="btnCsv">匯出 CSV（本次紀錄）</button>
+        <button class="btn small ghost" id="btnClear">清除紀錄</button>
+      </div>
+    </div>
+    <canvas class="chart" id="chartTemp"></canvas>
+    <canvas class="chart" id="chartFlow" style="margin-top:10px"></canvas>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3>警報通知（Webhook / LINE）</h3>
+    <p class="mut small">警報等級上升時，瀏覽器會 POST 到你設定的 Webhook；LINE 欄位供 Messaging API 推播使用。
+    金鑰只存在本機瀏覽器 localStorage，不會上傳到任何伺服器。正式環境建議由 broker 端規則引擎發送通知，
+    避免瀏覽器關閉時漏發。</p>
+    <div class="row">
+      <div style="flex:2"><label>Webhook URL（選填）</label><input id="webhookUrl" placeholder="https://你的伺服器/alarm"></div>
+      <div><label>&nbsp;</label><button class="btn small ghost" id="btnTestHook">送測試通知</button>
+        <span id="hookMsg" class="mut small"></span></div>
+    </div>
+    <div class="row">
+      <div style="flex:2"><label>LINE Channel Access Token（選填）</label><input id="lineToken" type="password" autocomplete="off" placeholder="貼上你的 token"></div>
+      <div><label>LINE 接收者 ID（userId / groupId）</label><input id="lineTarget" placeholder="Uxxxxxxxx 或 Cxxxxxxxx"></div>
+    </div>
+    <p class="mut small">注意：LINE Notify 服務已結束，現行做法是 LINE Official Account + Messaging API；
+    瀏覽器直接呼叫 LINE API 可能受 CORS 限制，建議經自己的 Webhook 伺服器轉發。</p>
+  </div>
+</div>
+<footer>液冷哨兵 LiquidGuard <span id="verFoot"></span> · 監測輔助工具，不取代 CDU 原廠保護</footer>
+<script src="assets/calc.js"></script>
+<script src="assets/mqtt.js"></script>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var settings = LG.loadSettings();
+  var racks = {};        // rackId -> {state, history:[], lastSeen, level}
+  var client = null;
+  var simTimer = null, simLeak = false;
+  var records = [];      // CSV 用
+
+  ['brokerUrl', 'topic', 'username', 'password', 'loadKw', 'ambientC', 'ambientRh',
+   'webhookUrl', 'lineToken', 'lineTarget'].forEach(function (k) { $(k).value = settings[k] || ''; });
+
+  function persist() {
+    ['brokerUrl', 'topic', 'username', 'password', 'webhookUrl', 'lineToken', 'lineTarget']
+      .forEach(function (k) { settings[k] = $(k).value.trim(); });
+    settings.loadKw = +$('loadKw').value || 72;
+    settings.ambientC = +$('ambientC').value;
+    settings.ambientRh = +$('ambientRh').value;
+    LG.saveSettings(settings);
+  }
+  document.querySelectorAll('input').forEach(function (el) { el.addEventListener('change', persist); });
+
+  function setConn(status, msg) {
+    var badge = $('connBadge');
+    badge.className = 'badge ' + (status === 'connected' ? 'ok' : status === 'error' ? 'bad' : 'idle');
+    badge.textContent = { connected: '已連線', connecting: '連線中…', disconnected: '未連線', error: '連線錯誤' }[status] || status;
+    $('connMsg').textContent = msg || '';
+    $('btnConnect').disabled = status === 'connected' || status === 'connecting';
+    $('btnDisconnect').disabled = status !== 'connected';
+    updateModeBadge();
+  }
+  function updateModeBadge() {
+    var b = $('modeBadge');
+    if ($('simToggle').checked) { b.className = 'badge sim'; b.textContent = '模擬模式（示範數據）'; }
+    else if (client) { b.className = 'badge ok'; b.textContent = '真實模式 · 已連線'; }
+    else { b.className = 'badge idle'; b.textContent = '真實模式 · 未連線'; }
+  }
+
+  /* ---- 數據入口：真實與模擬共用 ---- */
+  function ingest(rackId, raw) {
+    var s = {
+      flow_lpm: num(raw.flow_lpm), t_in: num(raw.t_in), t_out: num(raw.t_out),
+      dp_kpa: num(raw.dp_kpa), leak: !!raw.leak, alarm: !!raw.alarm,
+      pump_rpm: num(raw.pump_rpm), level_pct: num(raw.level_pct),
+      conductivity_us: num(raw.conductivity_us)
+    };
+    var loadKw = isFinite(num(raw.load_kw)) ? num(raw.load_kw) : (+$('loadKw').value || 72);
+    s.need_flow_lpm = LGCalc.requiredFlow(loadKw, 10);
+    if (isFinite(s.t_in)) {
+      s.dew_margin_k = LGCalc.condensationRisk(s.t_in, +$('ambientC').value, +$('ambientRh').value).marginK;
+    }
+    var graded = LGCalc.gradeAlarm(s, settings.thresholds);
+    var prev = racks[rackId];
+    var entry = prev || { history: [], level: 'ok' };
+    entry.state = s; entry.graded = graded; entry.lastSeen = Date.now(); entry.loadKw = loadKw;
+    entry.history.push({ t: Date.now(), flow: s.flow_lpm, tin: s.t_in, tout: s.t_out, dp: s.dp_kpa });
+    if (entry.history.length > 240) entry.history.shift();
+    racks[rackId] = entry;
+    records.push([new Date().toISOString(), rackId, s.flow_lpm, s.t_in, s.t_out, s.dp_kpa,
+      s.leak ? 1 : 0, graded.level].join(','));
+    if (records.length > 5000) records.shift();
+    if (rank(graded.level) > rank(entry.level)) notify(rackId, graded);
+    entry.level = graded.level;
+    render();
+  }
+  function num(v) { var n = Number(v); return v === undefined || v === null || v === '' ? NaN : n; }
+  function rank(l) { return { ok: 0, warn: 1, bad: 2 }[l] || 0; }
+
+  function notify(rackId, graded) {
+    persist();
+    var text = '【液冷哨兵】' + rackId + ' ' + (graded.level === 'bad' ? '警報' : '警告') + '：' +
+      graded.reasons.map(function (r) { return r.text; }).join('；');
+    if (settings.webhookUrl) {
+      fetch(settings.webhookUrl, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ source: 'liquidguard', rack: rackId, level: graded.level, text: text, ts: Date.now() })
+      }).catch(function () { /* 通知失敗不中斷監控 */ });
+    }
+    if (settings.lineToken && settings.lineTarget) {
+      fetch('https://api.line.me/v2/bot/message/push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + settings.lineToken },
+        body: JSON.stringify({ to: settings.lineTarget, messages: [{ type: 'text', text: text }] })
+      }).catch(function () { /* CORS 或金鑰問題時靜默，介面已提示改走 Webhook 轉發 */ });
+    }
+  }
+
+  /* ---- 渲染 ---- */
+  function render() {
+    var ids = Object.keys(racks).sort();
+    $('waiting').style.display = ids.length ? 'none' : 'block';
+    var sel = $('chartRack'), cur = sel.value;
+    sel.innerHTML = ids.map(function (id) { return '<option>' + LG.esc(id) + '</option>'; }).join('');
+    if (ids.indexOf(cur) >= 0) sel.value = cur;
+
+    $('racks').innerHTML = ids.map(function (id) {
+      var e = racks[id], s = e.state, g = e.graded;
+      var ago = Math.round((Date.now() - e.lastSeen) / 1000);
+      var stale = ago > 30;
+      var dt = (isFinite(s.t_out) && isFinite(s.t_in)) ? s.t_out - s.t_in : NaN;
+      var heat = LGCalc.heatRemovedKw(s.flow_lpm, dt);
+      var kpis = [
+        ['流量', LG.fmt(s.flow_lpm) + ' <span class="unit">L/min</span>'],
+        ['進水溫', LG.fmt(s.t_in) + ' <span class="unit">°C</span>'],
+        ['出水溫', LG.fmt(s.t_out) + ' <span class="unit">°C</span>'],
+        ['溫差 ΔT', LG.fmt(dt) + ' <span class="unit">K</span>'],
+        ['壓差', LG.fmt(s.dp_kpa, 0) + ' <span class="unit">kPa</span>'],
+        ['漏液繩', s.leak ? '<span style="color:var(--bad)">⚠ 偵測到液體</span>' : '乾燥'],
+        ['帶走熱量', LG.fmt(heat) + ' <span class="unit">kW</span>'],
+        ['需求流量 ΔT=10K', LG.fmt(s.need_flow_lpm) + ' <span class="unit">L/min</span>']
+      ];
+      if (isFinite(s.pump_rpm)) kpis.push(['泵浦轉速', LG.fmt(s.pump_rpm, 0) + ' <span class="unit">rpm</span>']);
+      if (isFinite(s.level_pct)) kpis.push(['冷卻液液位', LG.fmt(s.level_pct, 0) + ' <span class="unit">%</span>']);
+      if (isFinite(s.conductivity_us)) kpis.push(['電導率', LG.fmt(s.conductivity_us, 0) + ' <span class="unit">µS/cm</span>']);
+      if (isFinite(s.dew_margin_k)) kpis.push(['結露裕度', LG.fmt(s.dew_margin_k) + ' <span class="unit">K</span>']);
+      var reasons = g.reasons.length
+        ? '<ul class="alarm-list">' + g.reasons.map(function (r) {
+            return '<li class="' + r.level + '">' + LG.esc(r.text) + '</li>';
+          }).join('') + '</ul>'
+        : '<p class="mut" style="margin:8px 0 0">迴路正常</p>';
+      return '<div class="card" style="margin-top:14px">' +
+        '<div class="rack-head"><h3>🗄️ ' + LG.esc(id) + '</h3>' +
+        '<span class="badge ' + g.level + '">' + ({ ok: '正常', warn: '警告', bad: '警報' })[g.level] + '</span>' +
+        (stale ? '<span class="badge idle">數據逾時 ' + ago + ' 秒</span>' : '<span class="mut small">' + ago + ' 秒前更新</span>') +
+        '</div>' + reasons +
+        '<div class="kpis" style="margin-top:12px">' + kpis.map(function (k) {
+          return '<div class="kpi"><div class="k">' + k[0] + '</div><div class="v" style="font-size:24px">' + k[1] + '</div></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    drawCharts();
+  }
+
+  function drawCharts() {
+    var id = $('chartRack').value, e = racks[id];
+    if (!e) { LG.drawChart($('chartTemp'), []); LG.drawChart($('chartFlow'), []); return; }
+    LG.drawChart($('chartTemp'), [
+      { label: '進水溫 °C', color: '#38bdf8', data: e.history.map(function (h) { return h.tin; }) },
+      { label: '出水溫 °C', color: '#f87171', data: e.history.map(function (h) { return h.tout; }) }
+    ], { decimals: 0 });
+    LG.drawChart($('chartFlow'), [
+      { label: '流量 L/min', color: '#22d3ee', data: e.history.map(function (h) { return h.flow; }) },
+      { label: '壓差 kPa', color: '#fbbf24', data: e.history.map(function (h) { return h.dp; }) }
+    ], { decimals: 0 });
+  }
+  $('chartRack').addEventListener('change', drawCharts);
+  window.addEventListener('resize', drawCharts);
+
+  /* ---- 真實模式 MQTT ---- */
+  $('btnConnect').addEventListener('click', function () {
+    persist();
+    if (client) client.disconnect();
+    client = new LGMqtt.Client({
+      url: settings.brokerUrl, username: settings.username, password: settings.password,
+      onStatus: setConn,
+      onConnect: function () { client.subscribe(settings.topic); },
+      onMessage: function (topic, text) {
+        var payload;
+        try { payload = JSON.parse(text); } catch (e) { return; }
+        var parts = topic.split('/');
+        var rackId = payload.rack || (parts.length >= 2 ? parts[1] : topic);
+        ingest(String(rackId), payload);
+      }
+    });
+    client.connect();
+    updateModeBadge();
+  });
+  $('btnDisconnect').addEventListener('click', function () {
+    if (client) { client.disconnect(); client = null; }
+    updateModeBadge();
+  });
+
+  /* ---- 模擬模式（明確標示，灌入同一欄位） ---- */
+  var SCEN = {
+    '正常運轉': { load: 72, flow: 110, tin: 28, leak: false },
+    '滿載訓練': { load: 132, flow: 150, tin: 30, leak: false },
+    '泵浦衰退': { load: 72, flow: 45, tin: 28, leak: false },
+    '漏液': { load: 72, flow: 100, tin: 28, leak: true },
+    '冷卻塔高溫': { load: 90, flow: 120, tin: 41, leak: false }
+  };
+  Object.keys(SCEN).forEach(function (name) {
+    var b = document.createElement('button');
+    b.className = 'btn small ghost'; b.textContent = name;
+    b.addEventListener('click', function () {
+      var s = SCEN[name];
+      $('simLoad').value = s.load; $('simFlow').value = s.flow; $('simTin').value = s.tin;
+      simLeak = s.leak; simTick();
+    });
+    $('scenBtns').appendChild(b);
+  });
+  function simTick() {
+    var load = +$('simLoad').value, flow = +$('simFlow').value, tin = +$('simTin').value;
+    $('simLoadV').textContent = load; $('simFlowV').textContent = flow; $('simTinV').textContent = tin;
+    var jitter = function (v, a) { return v + (Math.random() - 0.5) * a; };
+    var dt = LGCalc.deltaT(load, flow);
+    ingest('SIM-01（模擬）', {
+      flow_lpm: jitter(flow, 2), t_in: jitter(tin, 0.3),
+      t_out: tin + (isFinite(dt) ? dt : 25) + (Math.random() - 0.5) * 0.3,
+      dp_kpa: LGCalc.pressureDropEstimate(flow) + (Math.random() - 0.5) * 4,
+      leak: simLeak, alarm: simLeak, pump_rpm: flow > 0 ? 2800 + flow * 4 : 0,
+      level_pct: 78, conductivity_us: 12, load_kw: load
+    });
+  }
+  ['simLoad', 'simFlow', 'simTin'].forEach(function (id) { $(id).addEventListener('input', simTick); });
+  $('simToggle').addEventListener('change', function () {
+    var on = $('simToggle').checked;
+    $('simPanel').style.display = on ? 'block' : 'none';
+    if (on) { simTick(); simTimer = setInterval(simTick, 2000); }
+    else {
+      clearInterval(simTimer);
+      Object.keys(racks).forEach(function (id) { if (id.indexOf('SIM') === 0) delete racks[id]; });
+      render();
+    }
+    updateModeBadge();
+  });
+
+  /* ---- CSV / 清除 / 測試通知 ---- */
+  $('btnCsv').addEventListener('click', function () {
+    var head = 'time,rack,flow_lpm,t_in,t_out,dp_kpa,leak,level\n';
+    var blob = new Blob(['\ufeff' + head + records.join('\n')], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'liquidguard-' + new Date().toISOString().slice(0, 10) + '.csv';
+    a.click(); URL.revokeObjectURL(a.href);
+  });
+  $('btnClear').addEventListener('click', function () { racks = {}; records = []; render(); });
+  $('btnTestHook').addEventListener('click', function () {
+    persist();
+    if (!settings.webhookUrl) { $('hookMsg').textContent = '請先填 Webhook URL'; return; }
+    $('hookMsg').textContent = '傳送中…';
+    fetch(settings.webhookUrl, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ source: 'liquidguard', level: 'test', text: '【液冷哨兵】測試通知', ts: Date.now() })
+    }).then(function (r) { $('hookMsg').textContent = '已送出（HTTP ' + r.status + '）'; })
+      .catch(function (e) { $('hookMsg').textContent = '失敗：' + e.message; });
+  });
+
+  setInterval(function () { if (Object.keys(racks).length) render(); }, 5000);
+  render();
+})();
+</script>
+</body>
+</html>
