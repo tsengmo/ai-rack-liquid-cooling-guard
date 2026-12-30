@@ -47,7 +47,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: windows
-          path: release/*.exe
+          path: dist/*.exe
           if-no-files-found: error
 
   android:
@@ -73,7 +73,14 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
       - name: Build debug APK
-        run: cd android && ./gradlew assembleDebug
+        run: |
+          cd android
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug; then exit 0; fi
+            echo "Gradle attempt $attempt failed; retrying in 45s"
+            sleep 45
+          done
+          exit 1
       - name: Stage APK
         run: |
           mkdir -p dist-android
